@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Workout list builder</title>
+<meta name="claude:search" content="A gym exercise picker and workout planner. Search a library of 609 exercises, combine several category, equipment and rehab-area filters, add exercises of your own, and tap exercises into named workout lists such as Leg day. Drag to reorder each list and tick exercises off while training. White exercise list beside a bright yellow workout panel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171717);--ink:light-dark(#161616,#f4f4f2);--soft:light-dark(#5c5c5c,#b0b0ac);--line:light-dark(#dedede,#3a3a3a);--field:light-dark(#f2f2f0,#262626);--red:light-dark(#c4122f,#ff6b7d);--plan:#ffd02b;--pi:#161616}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}@supports(height:100dvh){html,body{height:100dvh}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+#pick,#plan{display:flex;flex-direction:column;height:100%;overflow:hidden}
+#bar{display:none}
+@media(max-width:639px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}#plan{display:none}.show #plan{display:flex}.show #pick{display:none!important}
+#bar{display:block;width:100%;margin:0;border:0;border-radius:0;-webkit-appearance:none;appearance:none;background:var(--plan);color:var(--pi);font-weight:600;font-size:18px;line-height:1.2;height:56px;padding:0 20px}#bar div{display:flex;align-items:center;justify-content:center;gap:5px;height:56px}#bar span{white-space:nowrap}#bar span:first-child{overflow:hidden;text-overflow:ellipsis}#bar span+span{flex:none}.show #bar{background:var(--pi);color:#fff}}
+</style></head><body><div id="app">
+<style>
+#pick{display:block;overflow-y:auto;padding:0 20px 24px}
+#pick h1{font-size:34px;margin:20px 0 4px}
+.f{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -20px;padding:8px 20px}
+.f input{width:100%;height:46px;border:1px solid var(--line);border-radius:6px;background:var(--field);padding:0 12px;font-size:16px}
+.m{display:flex;justify-content:space-between;align-items:center;margin-top:6px;color:var(--soft);font-size:15px}
+#reset{border:0;background:none;color:var(--red);font-weight:600;min-height:44px;padding:0}.m{min-height:44px}
+#fb,#fp{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#fp{margin-top:8px;padding:12px;background:var(--field);border-radius:6px}
+#fb button,#fp button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px}
+#fb button{font-weight:600}#fb button[aria-expanded=true]{border-color:var(--ink)}
+#fb .on,#fp [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#pick{scroll-padding-top:125px}#out section{margin-top:16px}#out h2{font-size:25px;position:sticky;top:61px;background:var(--bg);margin:0 -20px;padding:8px 20px;border-bottom:1px solid var(--line)}#out h3{font:600 15px Barlow,sans-serif;color:var(--soft);margin:14px 0 4px}
+.x{display:flex;width:100%;align-items:center;gap:12px;min-height:46px;padding:6px 8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.x span{flex:1}.x small{color:var(--soft);font-size:14px;text-align:right;max-width:40%}.x b{color:var(--red);font-weight:600;font-size:14px;margin-left:6px}
+.x i{flex:none;width:26px;height:26px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center;font:600 18px/1 Barlow,sans-serif}
+.x i::before{content:"+"}
+.x[aria-pressed=true]{background:var(--plan);color:var(--pi)}.x[aria-pressed=true] :is(small,b){color:var(--pi)}
+.x[aria-pressed=true] i{background:var(--pi);border-color:var(--pi);color:#fff}.x[aria-pressed=true] i::before{content:"✓";font-size:15px}
+@media(hover:hover){.x:not([aria-pressed=true]):hover{background:var(--field)}}
+#add{width:100%;min-height:46px;border:2px dashed var(--soft);border-radius:6px;background:none;font-weight:600}
+#form{background:var(--field);border-radius:6px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+#form label{font-size:15px;font-weight:600}#form label:first-child,#fm,#form .a{grid-column:1/-1}#form input:not([type=checkbox]),#form select{display:block;width:100%;height:46px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px;font-weight:400}
+#form .k{display:flex;align-items:center;gap:8px;min-height:46px;align-self:end}#fx{width:20px;height:20px;accent-color:var(--red)}#fm{color:var(--red);font-size:15px}#fm:empty{display:none}
+#form .a{display:flex;gap:8px}#form .a button{flex:1;min-height:46px;border:1px solid var(--ink);border-radius:6px;background:none;font-weight:600}#form #fs{background:var(--ink);color:var(--bg)}
+.y{display:flex}.y .ed{flex:none;border:0;border-bottom:1px solid var(--line);background:none;padding:0 10px;font-size:14px;font-weight:600;text-decoration:underline}
+.note{color:var(--soft);font-size:14px;margin:24px 0 0}
+</style>
+<main id="pick"><h1>Pick your exercises</h1>
+<div class="f"><input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off">
+</div>
+<div id="fb" role="group" aria-label="Filters"></div><div id="fp" hidden></div>
+<div class="m"><span id="n" aria-live="polite"></span><button id="reset" hidden>Clear filters</button></div>
+<button id="add" aria-expanded="false">+ Add your own exercise</button>
+<form id="form" hidden><label>Name<input id="fn" maxlength="80" autocomplete="off" required></label>
+<label>Category<select id="fc"></select></label><label>Equipment<select id="fe"></select></label><label>Rehab area<select id="fr"></select></label>
+<label class="k"><input id="fx" type="checkbox">Priority</label><div id="fm" role="status"></div>
+<div class="a"><button id="fs">Save</button><button id="fd" type="button">Delete</button><button id="fz" type="button">Cancel</button></div></form>
+<div id="out"></div></main>
+<style>
+#plan{background:var(--plan);color:var(--pi);color-scheme:light}
+#plan :focus-visible,#bar:focus-visible{outline-color:#161616}
+#plan header{padding:14px 20px 12px}#plan p{margin:2px 0 0;font-size:15px;min-height:21px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 10px;margin:0 -3px}#tabs button{flex:none;min-height:44px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px;border:2px solid var(--pi);border-radius:6px;background:none;font-weight:600}#tabs [aria-pressed=true]{background:var(--pi);color:#fff}#tabs #new{border-style:dashed}
+#name{width:100%;border:0;border-bottom:2px solid #0004;background:none;padding:2px 0;font:700 34px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;border-radius:0}#name::placeholder{color:#0008}
+#list{list-style:none;margin:0;padding:0 20px;flex:1;overflow-y:auto}
+#list li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;border-top:1px solid #0003;padding:6px 0;min-height:56px}
+#list li:last-child{border-bottom:1px solid #0003}
+#list .t{width:32px;height:32px;margin:6px 0;border:2px solid var(--pi);border-radius:50%;font:700 18px "Barlow Condensed",sans-serif;padding:0}#list .ok .t{background:var(--pi);color:#fff}#list .ok span{text-decoration:line-through;opacity:.65}#list span{font-weight:600}#list small{display:block;font-weight:400;font-size:14px}
+#list div{display:flex}#list button{width:36px;height:44px;border:0;background:none;font-size:18px;border-radius:6px}#list button:disabled{opacity:.25;cursor:default}
+@media(hover:hover){#list div button:not(:disabled):hover{background:#0001}}
+#list .h{touch-action:pan-y;-webkit-touch-callout:none;cursor:grab;display:grid;place-items:center;width:44px;-webkit-user-select:none;user-select:none}
+#list{position:relative}.sorting{cursor:grabbing;user-select:none;-webkit-user-select:none}.sorting li{transition:transform .15s}#list .drag{transition:none;position:relative;z-index:1;background:#fff;border-radius:6px;box-shadow:0 4px 14px #0004}.drag .h{cursor:grabbing}
+#none{flex:1;padding:8px 20px;font-size:18px}
+#plan footer{padding:12px 20px 16px;display:flex;gap:8px;flex-wrap:wrap}
+#plan footer button{flex:1;min-height:48px;border-radius:6px;border:2px solid var(--pi);background:none;font-weight:600}#copy{background:var(--pi)!important;color:#fff}
+#plan footer button:disabled{opacity:.4;cursor:default}
+#msg{flex-basis:100%;font-size:14px;min-height:20px}
+</style>
+<aside id="plan" aria-label="My workout lists"><header><div id="tabs" role="group" aria-label="My lists"></div><input id="name" aria-label="List name" placeholder="Name this list" maxlength="40" autocomplete="off"><p id="c"></p></header>
+<div id="none">Tap an exercise to add it here.</div><ol id="list"></ol>
+<footer><button id="copy">Copy list</button><button id="untick">Untick all</button><button id="del">Delete list</button><div id="msg" role="status"></div></footer></aside>
+<button id="bar"></button>
+</div>
+<script type="application/json" id="data">{"c":["Lower-body compound strength", "Lower-body accessory strength", "Calves, ankles and feet", "Upper-body compound strength", "Upper-body accessories", "Core strength and stability", "Olympic lifting and explosive strength", "Plyometrics and reactive strength", "Sprint, running and agility", "Medicine ball power", "Loaded carries and resisted movement", "Isometric strength", "Eccentric strength", "Conditioning", "Balance and neuromuscular control", "Knee rehabilitation and prevention", "Shoulder rehabilitation and stability", "Other rehabilitation and prehabilitation", "Mobility and active flexibility", "Full-body functional and coordination"],"x":[
+["Back squat","Barbell",1,[[0,"Squats"]],[]],
+["Front squat","Barbell",1,[[0,"Squats"]],[]],
+["Goblet squat","Dumbbell / kettlebell",0,[[0,"Squats"]],[]],
+["Box squat","Barbell",0,[[0,"Squats"]],[]],
+["Overhead squat","Barbell",0,[[0,"Squats"]],[]],
+["Zercher squat","Barbell",0,[[0,"Squats"]],[]],
+["Safety bar squat","Barbell",0,[[0,"Squats"]],[]],
+["Hack squat","Machine",0,[[0,"Squats"]],[]],
+["Belt squat","Machine",0,[[0,"Squats"]],[]],
+["Sumo squat","Barbell",0,[[0,"Squats"]],[]],
+["Cyclist squat","Barbell",0,[[0,"Squats"]],[]],
+["Bodyweight squat","Bodyweight",0,[[0,"Squats"],[15,"Quadriceps rebuilding"]],["Knee"]],
+["Pendulum squat","Machine",0,[[0,"Squats"]],[]],
+["Conventional deadlift","Barbell",0,[[0,"Deadlifts"]],[]],
+["Sumo deadlift","Barbell",0,[[0,"Deadlifts"]],[]],
+["Trap bar deadlift","Trap bar",1,[[0,"Deadlifts"]],[]],
+["Deficit deadlift","Barbell",0,[[0,"Deadlifts"]],[]],
+["Block pull","Barbell",0,[[0,"Deadlifts"]],[]],
+["Rack pull","Barbell",0,[[0,"Deadlifts"]],[]],
+["Romanian deadlift (RDL)","Barbell",1,[[0,"Hip hinges"],[15,"Hamstring strength"],[17,"Proximal hamstring"]],["Knee","Hamstring"]],
+["Stiff-leg deadlift","Barbell",0,[[0,"Hip hinges"]],[]],
+["Good morning","Barbell",0,[[0,"Hip hinges"]],[]],
+["B-stance RDL","Dumbbell / kettlebell",0,[[0,"Hip hinges"]],[]],
+["Cable pull-through","Cable",0,[[0,"Hip hinges"]],[]],
+["Dumbbell Romanian deadlift","Dumbbell",0,[[0,"Hip hinges"]],[]],
+["Traditional leg press","Machine",0,[[0,"Leg press"],[15,"Quadriceps rebuilding"]],["Knee"]],
+["Horizontal leg press","Machine",0,[[0,"Leg press"]],[]],
+["Single-leg press","Machine",0,[[0,"Leg press"],[15,"Unilateral strength"]],["Knee"]],
+["Narrow-stance leg press","Machine",0,[[0,"Leg press"]],[]],
+["Bulgarian split squat","Dumbbell / kettlebell",1,[[0,"Unilateral squats"]],[]],
+["Split squat","Bodyweight",1,[[0,"Unilateral squats"],[15,"Quadriceps rebuilding"],[15,"Unilateral strength"]],["Knee"]],
+["Pistol squat","Bodyweight",0,[[0,"Unilateral squats"]],[]],
+["Skater squat","Bodyweight",0,[[0,"Unilateral squats"]],[]],
+["Shrimp squat","Bodyweight",0,[[0,"Unilateral squats"]],[]],
+["Supported single-leg squat","Bodyweight",0,[[0,"Unilateral squats"],[15,"Unilateral strength"],[14,"Hip, knee and ankle alignment"]],["Knee"]],
+["Forward lunge","Bodyweight",0,[[0,"Lunges"]],[]],
+["Reverse lunge","Bodyweight",1,[[0,"Lunges"]],[]],
+["Walking lunge","Bodyweight",0,[[0,"Lunges"]],[]],
+["Lateral lunge","Bodyweight",0,[[0,"Lunges"]],[]],
+["Curtsy lunge","Bodyweight",0,[[0,"Lunges"]],[]],
+["Deficit reverse lunge","Dumbbell / kettlebell",0,[[0,"Lunges"]],[]],
+["Elevated front-foot lunge","Dumbbell / kettlebell",0,[[0,"Lunges"]],[]],
+["Weighted step-up","Box / step",1,[[0,"Step exercises"],[15,"Unilateral strength"]],["Knee"]],
+["Lateral step-up","Box / step",0,[[0,"Step exercises"]],[]],
+["High-box step-up","Box / step",0,[[0,"Step exercises"]],[]],
+["Crossover step-up","Box / step",0,[[0,"Step exercises"]],[]],
+["Barbell hip thrust","Barbell",1,[[0,"Hip extension"],[1,"Gluteus maximus"]],[]],
+["Glute bridge","Bodyweight",0,[[0,"Hip extension"],[15,"Hamstring strength"]],["Knee"]],
+["Single-leg hip thrust","Bench / back-extension bench",0,[[0,"Hip extension"]],[]],
+["Single-leg glute bridge","Bodyweight",0,[[0,"Hip extension"]],[]],
+["B-stance hip thrust","Bench / back-extension bench",0,[[0,"Hip extension"]],[]],
+["Bilateral leg extension","Machine",0,[[1,"Quadriceps"],[15,"Quadriceps rebuilding"],[17,"Patellar tendon"]],["Knee","Patellar tendon"]],
+["Unilateral leg extension","Machine",0,[[1,"Quadriceps"]],[]],
+["Terminal knee extension (TKE)","Band",0,[[1,"Quadriceps"],[15,"Quadriceps activation"]],["Knee"]],
+["Short-arc quad extension","Bodyweight",0,[[1,"Quadriceps"],[15,"Quadriceps activation"]],["Knee"]],
+["Long-arc quad extension","Bodyweight",0,[[1,"Quadriceps"]],[]],
+["Spanish squat","Band",0,[[1,"Quadriceps"],[15,"Quadriceps rebuilding"],[17,"Patellar tendon"]],["Knee","Patellar tendon"]],
+["Reverse Nordic curl","Bodyweight",0,[[1,"Quadriceps"],[12,"Eccentric loading"]],[]],
+["Sissy squat","Bodyweight",0,[[1,"Quadriceps"]],[]],
+["Peterson step-up","Box / step",0,[[1,"Quadriceps"]],[]],
+["Poliquin step-up","Box / step",0,[[1,"Quadriceps"]],[]],
+["Heel-elevated squat","Bodyweight",0,[[1,"Quadriceps"]],[]],
+["Wall sit","Bodyweight",0,[[1,"Quadriceps"],[11,"Quadriceps"]],[]],
+["Single-leg wall sit","Bodyweight",0,[[1,"Quadriceps"]],[]],
+["Nordic hamstring curl","Bodyweight",1,[[1,"Hamstrings"],[15,"Hamstring strength"],[12,"Eccentric loading"]],["Knee"]],
+["Assisted Nordic curl","Band",0,[[1,"Hamstrings"]],[]],
+["Seated leg curl","Machine",0,[[1,"Hamstrings"],[15,"Hamstring strength"]],["Knee"]],
+["Lying leg curl","Machine",0,[[1,"Hamstrings"],[15,"Hamstring strength"],[17,"Proximal hamstring"]],["Knee","Hamstring"]],
+["Standing single-leg curl","Machine",0,[[1,"Hamstrings"]],[]],
+["Single-leg Romanian deadlift","Dumbbell / kettlebell",1,[[1,"Hamstrings"]],[]],
+["Glute-ham raise (GHR)","Machine",1,[[1,"Hamstrings"]],[]],
+["Sliding hamstring curl","Sliders",0,[[1,"Hamstrings"]],[]],
+["Single-leg sliding hamstring curl","Sliders",0,[[1,"Hamstrings"]],[]],
+["Swiss ball hamstring curl","Swiss ball",0,[[1,"Hamstrings"]],[]],
+["Long-lever hamstring bridge","Bodyweight",0,[[1,"Hamstrings"]],[]],
+["Hamstring bridge walkout","Bodyweight",0,[[1,"Hamstrings"]],[]],
+["Hamstring heel-dig isometric","Bodyweight",0,[[1,"Hamstrings"],[11,"Hamstrings"]],[]],
+["45-degree hip extension","Bench / back-extension bench",0,[[1,"Hamstrings"],[17,"Proximal hamstring"]],["Hamstring"]],
+["Single-leg back extension","Bench / back-extension bench",0,[[1,"Hamstrings"]],[]],
+["Reverse hyperextension","Machine",0,[[1,"Hamstrings"],[1,"Gluteus maximus"],[5,"Trunk extension and spinal stability"]],[]],
+["Frog pumps","Bodyweight",0,[[1,"Gluteus maximus"]],[]],
+["Cable glute kickback","Cable",0,[[1,"Gluteus maximus"]],[]],
+["Donkey kick (quadruped hip extension)","Bodyweight",0,[[1,"Gluteus maximus"]],[]],
+["Kneeling squat","Bodyweight",0,[[1,"Gluteus maximus"]],[]],
+["Banded glute bridge","Band",0,[[1,"Gluteus maximus"]],[]],
+["Machine glute kickback","Machine",0,[[1,"Gluteus maximus"]],[]],
+["Standing cable hip abduction","Cable",1,[[1,"Gluteus medius and minimus"],[15,"Frontal-plane control"]],["Knee"]],
+["Seated hip abduction machine","Machine",0,[[1,"Gluteus medius and minimus"]],[]],
+["Side-lying hip abduction","Bodyweight",0,[[1,"Gluteus medius and minimus"],[15,"Frontal-plane control"],[17,"Hip stability"]],["Knee","Hip"]],
+["Banded lateral walk","Band",0,[[1,"Gluteus medius and minimus"],[15,"Frontal-plane control"],[14,"Hip, knee and ankle alignment"]],["Knee"]],
+["Monster walk","Band",0,[[1,"Gluteus medius and minimus"]],[]],
+["Clamshell","Bodyweight",0,[[1,"Gluteus medius and minimus"],[17,"Hip stability"]],["Hip"]],
+["Reverse clamshell","Bodyweight",0,[[1,"Gluteus medius and minimus"]],[]],
+["Fire hydrant","Bodyweight",0,[[1,"Gluteus medius and minimus"]],[]],
+["Hip hike","Box / step",0,[[1,"Gluteus medius and minimus"],[17,"Hip stability"]],["Hip"]],
+["Single-leg wall press","Bodyweight",0,[[1,"Gluteus medius and minimus"],[17,"Hip stability"]],["Hip"]],
+["Copenhagen plank","Bench / back-extension bench",1,[[1,"Adductors and groin"],[17,"Groin"],[11,"Adductors"]],["Groin"]],
+["Short-lever Copenhagen plank","Bench / back-extension bench",0,[[1,"Adductors and groin"]],[]],
+["Dynamic Copenhagen adduction","Bench / back-extension bench",0,[[1,"Adductors and groin"]],[]],
+["Hip adduction machine","Machine",0,[[1,"Adductors and groin"]],[]],
+["Standing cable hip adduction","Cable",0,[[1,"Adductors and groin"],[17,"Groin"]],["Groin"]],
+["Side-lying hip adduction","Bodyweight",0,[[1,"Adductors and groin"]],[]],
+["Adductor squeeze (ball)","Ball",0,[[1,"Adductors and groin"],[11,"Adductors"],[17,"Groin"]],["Groin"]],
+["Cossack squat","Bodyweight",0,[[1,"Adductors and groin"],[18,"Hip"]],[]],
+["Sliding lateral lunge","Sliders",0,[[1,"Adductors and groin"]],[]],
+["Standing banded hip adduction","Band",0,[[1,"Adductors and groin"]],[]],
+["Standing cable knee drive","Cable",1,[[1,"Hip flexors"]],[]],
+["Banded resisted knee drive","Band",1,[[1,"Hip flexors"]],[]],
+["Supine psoas march","Band",1,[[1,"Hip flexors"]],[]],
+["Weighted seated hip flexion","Dumbbell / kettlebell",0,[[1,"Hip flexors"]],[]],
+["Standing kettlebell hip flexion","Dumbbell / kettlebell",0,[[1,"Hip flexors"]],[]],
+["Hanging knee raise","Pull-up bar",0,[[1,"Hip flexors"],[5,"Trunk flexion"]],[]],
+["Straight-leg raise","Bodyweight",0,[[1,"Hip flexors"],[15,"Quadriceps activation"]],["Knee"]],
+["Seated pike leg lift","Bodyweight",0,[[1,"Hip flexors"]],[]],
+["Supine banded hip flexion","Band",0,[[1,"Hip flexors"]],[]],
+["Isometric hip flexion hold (resisted knee drive)","Band",0,[[1,"Hip flexors"],[11,"Hip flexors"]],[]],
+["Standing hip flexion hold","Bodyweight",0,[[1,"Hip flexors"]],[]],
+["Seated resisted hip internal rotation","Cable",0,[[1,"Hip rotators"]],[]],
+["Seated resisted hip external rotation","Cable",0,[[1,"Hip rotators"]],[]],
+["90/90 hip lift-offs","Bodyweight",0,[[1,"Hip rotators"],[18,"Hip"]],[]],
+["Prone hip rotation with resistance","Band",0,[[1,"Hip rotators"]],[]],
+["Resisted standing hip rotation","Cable",0,[[1,"Hip rotators"]],[]],
+["Hip controlled articular rotations (CARs)","Bodyweight",0,[[1,"Hip rotators"],[18,"Hip"]],[]],
+["Standing calf raise","Box / step",1,[[2,"Gastrocnemius"],[2,"Achilles tendon"],[17,"Achilles tendon"],[17,"Shin and lower leg"]],["Achilles","Shin / lower leg"]],
+["Single-leg standing calf raise","Box / step",0,[[2,"Gastrocnemius"],[2,"Tibialis posterior"]],[]],
+["Donkey calf raise","Machine",0,[[2,"Gastrocnemius"]],[]],
+["Leg press calf raise","Machine",0,[[2,"Gastrocnemius"]],[]],
+["Seated calf raise","Machine",1,[[2,"Soleus"],[17,"Achilles tendon"]],["Achilles"]],
+["Bent-knee calf raise","Box / step",1,[[2,"Soleus"]],[]],
+["Bent-knee single-leg calf raise","Box / step",0,[[2,"Soleus"]],[]],
+["Tibialis raise","Bodyweight",1,[[2,"Tibialis anterior"],[17,"Shin and lower leg"]],["Shin / lower leg"]],
+["Tib bar raise","Tib bar",0,[[2,"Tibialis anterior"]],[]],
+["Banded ankle dorsiflexion","Band",0,[[2,"Tibialis anterior"],[2,"Ankle stability"]],[]],
+["Wall toe raise","Bodyweight",0,[[2,"Tibialis anterior"]],[]],
+["Resisted ankle inversion","Band",0,[[2,"Tibialis posterior"],[2,"Ankle stability"],[17,"Shin and lower leg"]],["Shin / lower leg"]],
+["Heel raise with ball squeeze","Ball",0,[[2,"Tibialis posterior"]],[]],
+["Resisted ankle eversion","Band",0,[[2,"Peroneals"],[2,"Ankle stability"],[17,"Shin and lower leg"]],["Shin / lower leg"]],
+["Cable ankle eversion","Cable",0,[[2,"Peroneals"]],[]],
+["Eccentric calf raise (heel lowering)","Box / step",0,[[2,"Achilles tendon"],[17,"Achilles tendon"],[12,"Eccentric loading"]],["Achilles"]],
+["Straight-knee calf isometric hold","Bodyweight",0,[[2,"Achilles tendon"],[17,"Achilles tendon"],[11,"Calves"]],["Achilles"]],
+["Bent-knee calf isometric hold","Bodyweight",0,[[2,"Achilles tendon"],[17,"Achilles tendon"],[11,"Calves"]],["Achilles"]],
+["Short-foot exercise (arch doming)","Bodyweight",0,[[2,"Foot intrinsics"],[17,"Shin and lower leg"]],["Shin / lower leg"]],
+["Towel curls","Towel / small props",0,[[2,"Foot intrinsics"]],[]],
+["Marble pickups","Towel / small props",0,[[2,"Foot intrinsics"]],[]],
+["Resisted toe flexion","Band",0,[[2,"Foot intrinsics"]],[]],
+["Big-toe press","Bodyweight",0,[[2,"Big toe"]],[]],
+["Big-toe flexion","Bodyweight",0,[[2,"Big toe"]],[]],
+["Big-toe extension","Bodyweight",0,[[2,"Big toe"]],[]],
+["Toe yoga","Bodyweight",0,[[2,"Big toe"]],[]],
+["Ankle rocker","Bodyweight",0,[[2,"Ankle stability"]],[]],
+["Knee-to-wall mobilization","Bodyweight",0,[[2,"Ankle mobility"],[18,"Ankle"]],[]],
+["Banded ankle mobilization (dorsiflexion)","Band",0,[[2,"Ankle mobility"],[18,"Ankle"]],[]],
+["Ankle CARs","Bodyweight",0,[[2,"Ankle mobility"],[18,"Ankle"]],[]],
+["Barbell bench press","Barbell",0,[[3,"Horizontal pushing"]],[]],
+["Dumbbell bench press","Dumbbell",0,[[3,"Horizontal pushing"]],[]],
+["Incline bench press","Barbell",0,[[3,"Horizontal pushing"]],[]],
+["Decline bench press","Barbell",0,[[3,"Horizontal pushing"]],[]],
+["Close-grip bench press","Barbell",0,[[3,"Horizontal pushing"]],[]],
+["Floor press","Barbell",0,[[3,"Horizontal pushing"]],[]],
+["Machine chest press","Machine",0,[[3,"Horizontal pushing"]],[]],
+["Push-up","Bodyweight",0,[[3,"Horizontal pushing"]],[]],
+["Weighted push-up","Weight plate",0,[[3,"Horizontal pushing"]],[]],
+["Deficit push-up","Bodyweight",0,[[3,"Horizontal pushing"]],[]],
+["Ring push-up","Rings / suspension trainer",0,[[3,"Horizontal pushing"]],[]],
+["Single-arm push-up progression","Bodyweight",0,[[3,"Horizontal pushing"]],[]],
+["Parallel bar dip","Dip bars / captain's chair",0,[[3,"Horizontal pushing"]],[]],
+["Incline dumbbell press","Dumbbell",0,[[3,"Horizontal pushing"]],[]],
+["Standing overhead press","Barbell",1,[[3,"Vertical pushing"]],[]],
+["Seated overhead press","Barbell",0,[[3,"Vertical pushing"]],[]],
+["Dumbbell shoulder press","Dumbbell",0,[[3,"Vertical pushing"]],[]],
+["Arnold press","Dumbbell",0,[[3,"Vertical pushing"]],[]],
+["Landmine press","Landmine",1,[[3,"Vertical pushing"]],[]],
+["Single-arm landmine press","Landmine",0,[[3,"Vertical pushing"]],[]],
+["Half-kneeling landmine press","Landmine",0,[[3,"Vertical pushing"]],[]],
+["Z press","Barbell",0,[[3,"Vertical pushing"]],[]],
+["Pike push-up","Bodyweight",0,[[3,"Vertical pushing"]],[]],
+["Handstand push-up","Bodyweight",0,[[3,"Vertical pushing"]],[]],
+["Machine shoulder press","Machine",0,[[3,"Vertical pushing"]],[]],
+["Barbell bent-over row","Barbell",0,[[3,"Horizontal pulling"]],[]],
+["Pendlay row","Barbell",0,[[3,"Horizontal pulling"]],[]],
+["Single-arm dumbbell row","Dumbbell",0,[[3,"Horizontal pulling"]],[]],
+["Chest-supported row","Dumbbell",0,[[3,"Horizontal pulling"]],[]],
+["Seated cable row","Cable",0,[[3,"Horizontal pulling"]],[]],
+["T-bar row","Barbell",0,[[3,"Horizontal pulling"]],[]],
+["Meadows row","Landmine",0,[[3,"Horizontal pulling"]],[]],
+["Inverted row","Barbell",0,[[3,"Horizontal pulling"]],[]],
+["Single-arm cable row","Cable",0,[[3,"Horizontal pulling"]],[]],
+["Renegade row (plank row)","Dumbbell",0,[[3,"Horizontal pulling"],[5,"Anti-rotation"],[19,"Combined movements"]],[]],
+["Machine row","Machine",0,[[3,"Horizontal pulling"]],[]],
+["Seal row","Barbell",0,[[3,"Horizontal pulling"]],[]],
+["Pull-up","Pull-up bar",0,[[3,"Vertical pulling"]],[]],
+["Weighted pull-up","Pull-up bar",0,[[3,"Vertical pulling"]],[]],
+["Chin-up","Pull-up bar",0,[[3,"Vertical pulling"]],[]],
+["Neutral-grip pull-up","Pull-up bar",0,[[3,"Vertical pulling"]],[]],
+["Assisted pull-up","Machine",0,[[3,"Vertical pulling"]],[]],
+["Lat pulldown","Cable",0,[[3,"Vertical pulling"]],[]],
+["Single-arm lat pulldown","Cable",0,[[3,"Vertical pulling"]],[]],
+["Straight-arm pulldown","Cable",0,[[3,"Vertical pulling"]],[]],
+["Scapular pull-up","Pull-up bar",0,[[3,"Vertical pulling"],[16,"Scapular stability"]],["Shoulder"]],
+["Dumbbell fly","Dumbbell",0,[[4,"Chest"]],[]],
+["Cable fly","Cable",0,[[4,"Chest"]],[]],
+["Pec deck","Machine",0,[[4,"Chest"]],[]],
+["Low-to-high cable fly","Cable",0,[[4,"Chest"]],[]],
+["Dumbbell pullover","Dumbbell",0,[[4,"Chest"]],[]],
+["High-to-low cable fly","Cable",0,[[4,"Chest"]],[]],
+["Dumbbell lateral raise","Dumbbell",0,[[4,"Lateral deltoid"]],[]],
+["Cable lateral raise","Cable",0,[[4,"Lateral deltoid"]],[]],
+["Machine lateral raise","Machine",0,[[4,"Lateral deltoid"]],[]],
+["Front raise","Dumbbell",0,[[4,"Anterior deltoid"]],[]],
+["Plate raise","Weight plate",0,[[4,"Anterior deltoid"]],[]],
+["Cable front raise","Cable",0,[[4,"Anterior deltoid"]],[]],
+["Reverse fly","Dumbbell",0,[[4,"Posterior deltoid"]],[]],
+["Reverse pec deck","Machine",0,[[4,"Posterior deltoid"]],[]],
+["Rear-delt row","Dumbbell",0,[[4,"Posterior deltoid"]],[]],
+["Cable rear-delt fly","Cable",0,[[4,"Posterior deltoid"]],[]],
+["Barbell curl","Barbell",0,[[4,"Biceps"]],[]],
+["Dumbbell curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Hammer curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Preacher curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Incline curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Spider curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Cable curl","Cable",0,[[4,"Biceps"]],[]],
+["Concentration curl","Dumbbell",0,[[4,"Biceps"]],[]],
+["Cable pushdown","Cable",0,[[4,"Triceps"]],[]],
+["Skull crusher","Barbell",0,[[4,"Triceps"]],[]],
+["Overhead triceps extension","Dumbbell",0,[[4,"Triceps"]],[]],
+["Kickback","Dumbbell",0,[[4,"Triceps"]],[]],
+["Cross-body extension","Cable",0,[[4,"Triceps"]],[]],
+["Bench dip","Bench / back-extension bench",0,[[4,"Triceps"]],[]],
+["Dumbbell shrug","Dumbbell",0,[[4,"Trapezius"]],[]],
+["Barbell shrug","Barbell",0,[[4,"Trapezius"]],[]],
+["Trap-3 raise","Dumbbell",0,[[4,"Trapezius"]],[]],
+["Upright row","Barbell",0,[[4,"Trapezius"]],[]],
+["Wrist curl (resisted wrist flexion)","Dumbbell",0,[[4,"Forearms"],[17,"Golfer's elbow"],[17,"Wrist"]],["Elbow","Wrist"]],
+["Reverse wrist curl (resisted wrist extension)","Dumbbell",0,[[4,"Forearms"],[17,"Tennis elbow"],[17,"Wrist"]],["Elbow","Wrist"]],
+["Reverse biceps curl","Barbell",0,[[4,"Forearms"]],[]],
+["Wrist roller","Grip tool",0,[[4,"Forearms"]],[]],
+["Resisted pronation","Dumbbell",0,[[4,"Forearms"],[17,"Golfer's elbow"]],["Elbow"]],
+["Resisted supination","Dumbbell",0,[[4,"Forearms"]],[]],
+["Dead hang","Pull-up bar",0,[[4,"Grip"],[11,"Upper body"]],[]],
+["Towel hang","Pull-up bar",0,[[4,"Grip"]],[]],
+["Plate pinch","Weight plate",0,[[4,"Grip"]],[]],
+["Gripper","Grip tool",0,[[4,"Grip"],[17,"Tennis elbow"]],["Elbow"]],
+["Fat-grip holds","Grip tool",0,[[4,"Grip"]],[]],
+["Farmer's hold","Dumbbell / kettlebell",0,[[4,"Grip"]],[]],
+["Plank","Bodyweight",1,[[5,"Anti-extension"],[11,"Core"]],[]],
+["RKC plank","Bodyweight",0,[[5,"Anti-extension"]],[]],
+["Long-lever plank","Bodyweight",0,[[5,"Anti-extension"]],[]],
+["Weighted plank","Weight plate",0,[[5,"Anti-extension"]],[]],
+["Dead bug","Bodyweight",1,[[5,"Anti-extension"]],[]],
+["Banded dead bug","Band",0,[[5,"Anti-extension"]],[]],
+["Stability ball rollout","Swiss ball",0,[[5,"Anti-extension"]],[]],
+["Ab wheel rollout","Ab wheel",0,[[5,"Anti-extension"]],[]],
+["Barbell rollout","Barbell",0,[[5,"Anti-extension"]],[]],
+["Hollow body hold","Bodyweight",0,[[5,"Anti-extension"],[11,"Core"]],[]],
+["Hollow body rock","Bodyweight",0,[[5,"Anti-extension"]],[]],
+["Stir-the-pot","Swiss ball",0,[[5,"Anti-extension"]],[]],
+["TRX fallout","Rings / suspension trainer",0,[[5,"Anti-extension"]],[]],
+["Body saw","Rings / suspension trainer",0,[[5,"Anti-extension"]],[]],
+["Pallof press","Cable",1,[[5,"Anti-rotation"]],[]],
+["Pallof press isometric hold","Cable",0,[[5,"Anti-rotation"],[11,"Core"]],[]],
+["Half-kneeling Pallof press","Cable",0,[[5,"Anti-rotation"]],[]],
+["Split-stance Pallof press","Cable",0,[[5,"Anti-rotation"]],[]],
+["Pallof press with overhead reach","Cable",0,[[5,"Anti-rotation"]],[]],
+["Bird dog","Bodyweight",0,[[5,"Anti-rotation"],[5,"Trunk extension and spinal stability"],[17,"Lower back"]],["Lower back"]],
+["Resisted bird dog","Band",0,[[5,"Anti-rotation"],[19,"Combined movements"]],[]],
+["Plank shoulder taps","Bodyweight",0,[[5,"Anti-rotation"],[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Plank dumbbell drag","Dumbbell",0,[[5,"Anti-rotation"]],[]],
+["Single-arm cable press","Cable",0,[[5,"Anti-rotation"]],[]],
+["Offset-loaded squat","Dumbbell / kettlebell",0,[[5,"Anti-rotation"]],[]],
+["Side plank","Bodyweight",1,[[5,"Anti-lateral flexion"],[11,"Core"],[17,"Lower back"]],["Lower back"]],
+["Weighted side plank","Weight plate",0,[[5,"Anti-lateral flexion"]],[]],
+["Star side plank (leg raise)","Bodyweight",0,[[5,"Anti-lateral flexion"],[1,"Gluteus medius and minimus"]],[]],
+["Side plank with reach","Bodyweight",0,[[5,"Anti-lateral flexion"]],[]],
+["Suitcase hold","Dumbbell / kettlebell",0,[[5,"Anti-lateral flexion"]],[]],
+["Offset-loaded march","Dumbbell / kettlebell",0,[[5,"Anti-lateral flexion"]],[]],
+["Crunch","Bodyweight",0,[[5,"Trunk flexion"]],[]],
+["Cable crunch","Cable",0,[[5,"Trunk flexion"]],[]],
+["Reverse crunch","Bodyweight",0,[[5,"Trunk flexion"]],[]],
+["Hanging leg raise","Pull-up bar",0,[[5,"Trunk flexion"]],[]],
+["Captain's chair leg raise","Dip bars / captain's chair",0,[[5,"Trunk flexion"]],[]],
+["V-up","Bodyweight",0,[[5,"Trunk flexion"]],[]],
+["Jackknife","Bodyweight",0,[[5,"Trunk flexion"]],[]],
+["Swiss ball crunch","Swiss ball",0,[[5,"Trunk flexion"]],[]],
+["L-sit","Dip bars / captain's chair",0,[[5,"Trunk flexion"]],[]],
+["Toes-to-bar","Pull-up bar",0,[[5,"Trunk flexion"]],[]],
+["Sit-up","Bodyweight",0,[[5,"Trunk flexion"]],[]],
+["Cable woodchop","Cable",0,[[5,"Trunk rotation"]],[]],
+["Cable lift","Cable",0,[[5,"Trunk rotation"]],[]],
+["Landmine rotation","Landmine",1,[[5,"Trunk rotation"]],[]],
+["Russian twist","Bodyweight",0,[[5,"Trunk rotation"]],[]],
+["Weighted Russian twist","Weight plate",0,[[5,"Trunk rotation"]],[]],
+["Seated cable rotation","Cable",0,[[5,"Trunk rotation"]],[]],
+["Standing cable rotation","Cable",0,[[5,"Trunk rotation"]],[]],
+["Side plank rotation","Bodyweight",0,[[5,"Trunk rotation"]],[]],
+["Back extension","Bench / back-extension bench",0,[[5,"Trunk extension and spinal stability"]],[]],
+["45-degree back extension","Bench / back-extension bench",0,[[5,"Trunk extension and spinal stability"]],[]],
+["Sorensen hold","Bench / back-extension bench",0,[[5,"Trunk extension and spinal stability"]],[]],
+["Prone trunk extension","Bodyweight",0,[[5,"Trunk extension and spinal stability"]],[]],
+["Segmental cat-cow","Bodyweight",0,[[5,"Trunk extension and spinal stability"],[18,"Wrist and spine"]],[]],
+["Jefferson curl","Barbell",0,[[5,"Trunk extension and spinal stability"]],[]],
+["Posterior pelvic tilt","Bodyweight",0,[[5,"Pelvic and deep core control"],[18,"Wrist and spine"]],[]],
+["Supine heel slide","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["90/90 breathing","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Diaphragmatic breathing","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Supine marching","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Dead bug heel taps","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Bridge with marching","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Bear plank (quadruped hover)","Bodyweight",0,[[5,"Pelvic and deep core control"]],[]],
+["Bear crawl","Bodyweight",0,[[5,"Pelvic and deep core control"],[19,"Combined movements"]],[]],
+["Clean","Barbell",0,[[6,"Clean variations"]],[]],
+["Power clean","Barbell",1,[[6,"Clean variations"]],[]],
+["Hang power clean","Barbell",1,[[6,"Clean variations"]],[]],
+["High-hang clean","Barbell",0,[[6,"Clean variations"]],[]],
+["Block clean","Barbell",0,[[6,"Clean variations"]],[]],
+["Clean pull","Barbell",0,[[6,"Clean variations"]],[]],
+["Hang clean pull","Barbell",0,[[6,"Clean variations"]],[]],
+["Clean high pull","Barbell",0,[[6,"Clean variations"]],[]],
+["Muscle clean","Barbell",0,[[6,"Clean variations"]],[]],
+["Snatch","Barbell",0,[[6,"Snatch variations"]],[]],
+["Power snatch","Barbell",0,[[6,"Snatch variations"]],[]],
+["Hang power snatch","Barbell",0,[[6,"Snatch variations"]],[]],
+["Block snatch","Barbell",0,[[6,"Snatch variations"]],[]],
+["Snatch pull","Barbell",0,[[6,"Snatch variations"]],[]],
+["Snatch high pull","Barbell",0,[[6,"Snatch variations"]],[]],
+["Muscle snatch","Barbell",0,[[6,"Snatch variations"]],[]],
+["Single-arm dumbbell snatch","Dumbbell",0,[[6,"Snatch variations"]],[]],
+["Push press","Barbell",1,[[6,"Jerk and overhead power"]],[]],
+["Push jerk (power jerk)","Barbell",0,[[6,"Jerk and overhead power"]],[]],
+["Split jerk","Barbell",0,[[6,"Jerk and overhead power"]],[]],
+["Dumbbell push press","Dumbbell",0,[[6,"Jerk and overhead power"]],[]],
+["Kettlebell jerk","Kettlebell",0,[[6,"Jerk and overhead power"]],[]],
+["Trap bar jump","Trap bar",1,[[6,"Other ballistic exercises"]],[]],
+["Loaded jump squat","Barbell",1,[[6,"Other ballistic exercises"]],[]],
+["Dumbbell jump squat","Dumbbell",0,[[6,"Other ballistic exercises"]],[]],
+["Kettlebell swing","Kettlebell",0,[[6,"Other ballistic exercises"]],[]],
+["Single-arm kettlebell swing","Kettlebell",0,[[6,"Other ballistic exercises"]],[]],
+["Kettlebell clean","Kettlebell",0,[[6,"Other ballistic exercises"]],[]],
+["Explosive landmine press","Landmine",0,[[6,"Other ballistic exercises"]],[]],
+["Dynamic-effort squat","Barbell",0,[[6,"Other ballistic exercises"]],[]],
+["Dynamic-effort bench press","Barbell",0,[[6,"Other ballistic exercises"]],[]],
+["Plyometric push-up","Bodyweight",0,[[6,"Other ballistic exercises"]],[]],
+["Squat jump","Bodyweight",0,[[7,"Vertical plyometrics"]],[]],
+["Countermovement jump","Bodyweight",1,[[7,"Vertical plyometrics"]],[]],
+["Box jump","Box / step",1,[[7,"Vertical plyometrics"]],[]],
+["Tuck jump","Bodyweight",0,[[7,"Vertical plyometrics"]],[]],
+["Repeated vertical jump","Bodyweight",0,[[7,"Vertical plyometrics"]],[]],
+["Hurdle jump","Hurdles / cones",0,[[7,"Vertical plyometrics"]],[]],
+["Split squat jump","Bodyweight",0,[[7,"Vertical plyometrics"]],[]],
+["Single-leg vertical jump","Bodyweight",0,[[7,"Vertical plyometrics"]],[]],
+["Single-leg box jump","Box / step",0,[[7,"Vertical plyometrics"]],[]],
+["Depth jump","Box / step",0,[[7,"Vertical plyometrics"]],[]],
+["Drop jump","Box / step",0,[[7,"Vertical plyometrics"]],[]],
+["Standing broad jump","Bodyweight",1,[[7,"Horizontal plyometrics"]],[]],
+["Repeated broad jump","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Single-leg broad jump","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Double-leg horizontal hop","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Single-leg forward hop","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Triple hop","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Bounding (alternating bounds)","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Split-stance broad jump","Bodyweight",0,[[7,"Horizontal plyometrics"]],[]],
+["Double-leg pogo hops (ankle hops)","Bodyweight",1,[[7,"Ankle-dominant reactive plyometrics"],[15,"Late-stage return to sport"]],["Knee"]],
+["Single-leg pogo hops","Bodyweight",1,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Forward pogo hops","Bodyweight",0,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Lateral pogo hops","Bodyweight",0,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Low hurdle hops","Hurdles / cones",0,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Jump rope drills","Jump rope",0,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Line hops","Bodyweight",0,[[7,"Ankle-dominant reactive plyometrics"]],[]],
+["Lateral bounds (skater jumps)","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Single-leg lateral hops","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Forward-backward hops","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Diagonal hops","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Four-square hops","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Rotational jumps","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Crossover hops","Bodyweight",0,[[7,"Multidirectional plyometrics"]],[]],
+["Snap-down","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["Drop landing","Box / step",0,[[7,"Landing, braking and deceleration"],[15,"Late-stage return to sport"]],["Knee"]],
+["Single-leg drop landing","Box / step",0,[[7,"Landing, braking and deceleration"]],[]],
+["Box step-off landing","Box / step",0,[[7,"Landing, braking and deceleration"]],[]],
+["Countermovement jump with stick landing","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["Broad jump with stick landing","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["Lateral bound with stick landing","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["Single-leg hop and hold","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["Lateral lunge with controlled deceleration","Bodyweight",0,[[7,"Landing, braking and deceleration"]],[]],
+["A-march","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["A-skip","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["B-skip","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["High knees","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["Butt kicks","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["Ankling","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["Straight-leg bound","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["Wall drill (acceleration march)","Bodyweight",0,[[8,"Sprint drills"]],[]],
+["Falling start","Bodyweight",0,[[8,"Acceleration and max velocity"]],[]],
+["Block start","Starting blocks",0,[[8,"Acceleration and max velocity"]],[]],
+["Hill sprint","Bodyweight",0,[[8,"Acceleration and max velocity"]],[]],
+["Sled sprint","Sled",0,[[8,"Acceleration and max velocity"]],[]],
+["Build-up run (strides)","Bodyweight",0,[[8,"Acceleration and max velocity"]],[]],
+["Wicket run","Hurdles / cones",0,[[8,"Acceleration and max velocity"]],[]],
+["Flying sprint","Bodyweight",0,[[8,"Acceleration and max velocity"]],[]],
+["Hurdle walkover","Hurdles / cones",0,[[8,"Hurdle and jump technique"]],[]],
+["Lead-leg wall drill","Bodyweight",0,[[8,"Hurdle and jump technique"]],[]],
+["Trail-leg hurdle drill","Hurdles / cones",0,[[8,"Hurdle and jump technique"]],[]],
+["Penultimate-step takeoff drill","Bodyweight",0,[[8,"Hurdle and jump technique"]],[]],
+["Short-approach takeoff","Bodyweight",0,[[8,"Hurdle and jump technique"]],[]],
+["Lateral shuffle","Bodyweight",0,[[8,"Change of direction"]],[]],
+["Carioca","Bodyweight",0,[[8,"Change of direction"]],[]],
+["Backpedal","Bodyweight",0,[[8,"Change of direction"]],[]],
+["Sprint to controlled stop","Bodyweight",0,[[8,"Change of direction"]],[]],
+["5-10-5 shuttle","Hurdles / cones",0,[[8,"Change of direction"]],[]],
+["T-drill","Hurdles / cones",0,[[8,"Change of direction"]],[]],
+["Overhead medicine ball slam","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Rotational medicine ball slam","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Medicine ball chest pass","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Explosive kneeling chest pass","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Rotational wall throw","Medicine ball",1,[[9,"Throws and slams"]],[]],
+["Shot-put throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Overhead forward throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Overhead backward throw","Medicine ball",1,[[9,"Throws and slams"]],[]],
+["Underhand scoop throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Squat-to-throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Split-stance medicine ball throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Single-arm medicine ball throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Half-kneeling rotational throw","Medicine ball",0,[[9,"Throws and slams"]],[]],
+["Farmer's carry","Dumbbell / kettlebell",1,[[10,"Carries and resisted drills"]],[]],
+["Suitcase carry","Dumbbell / kettlebell",1,[[10,"Carries and resisted drills"],[5,"Anti-lateral flexion"]],[]],
+["Front rack carry","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"]],[]],
+["Single-arm front rack carry","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"],[5,"Anti-rotation"]],[]],
+["Overhead carry","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"],[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Single-arm overhead carry (waiter's carry)","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"],[5,"Anti-lateral flexion"]],[]],
+["Bottoms-up kettlebell carry","Kettlebell",0,[[10,"Carries and resisted drills"]],[]],
+["Zercher carry","Barbell",0,[[10,"Carries and resisted drills"]],[]],
+["Bear-hug sandbag carry","Sandbag",0,[[10,"Carries and resisted drills"]],[]],
+["Trap bar carry","Trap bar",0,[[10,"Carries and resisted drills"]],[]],
+["Offset-loaded farmer's carry","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"],[5,"Anti-lateral flexion"]],[]],
+["Weighted marching","Dumbbell / kettlebell",0,[[10,"Carries and resisted drills"]],[]],
+["Sled push","Sled",1,[[10,"Carries and resisted drills"]],[]],
+["Backward sled drag","Sled",1,[[10,"Carries and resisted drills"]],[]],
+["Forward sled drag","Sled",0,[[10,"Carries and resisted drills"]],[]],
+["Lateral sled drag","Sled",0,[[10,"Carries and resisted drills"]],[]],
+["Hand-over-hand sled pull","Sled",0,[[10,"Carries and resisted drills"]],[]],
+["Tire flip","Tire",0,[[10,"Carries and resisted drills"]],[]],
+["Spanish squat hold","Band",0,[[11,"Quadriceps"]],[]],
+["Isometric leg extension","Machine",0,[[11,"Quadriceps"],[17,"Patellar tendon"]],["Patellar tendon"]],
+["Split squat hold","Bodyweight",0,[[11,"Quadriceps"],[11,"Full lower body"]],[]],
+["Long-lever bridge hold","Bodyweight",0,[[11,"Hamstrings"],[17,"Proximal hamstring"]],["Hamstring"]],
+["Single-leg hamstring bridge hold","Bodyweight",0,[[11,"Hamstrings"]],[]],
+["Hip thrust hold","Barbell",0,[[11,"Glutes"]],[]],
+["Single-leg bridge hold","Bodyweight",0,[[11,"Glutes"]],[]],
+["Single-leg calf hold","Bodyweight",0,[[11,"Calves"]],[]],
+["Squat hold","Bodyweight",0,[[11,"Full lower body"]],[]],
+["Overcoming squat isometric","Barbell",0,[[11,"Full lower body"]],[]],
+["Isometric mid-thigh pull","Barbell",0,[[11,"Athletic force production"]],[]],
+["Isometric split squat against pins","Barbell",0,[[11,"Athletic force production"]],[]],
+["Isometric bench press","Barbell",0,[[11,"Upper body"]],[]],
+["Pull-up hold","Pull-up bar",0,[[11,"Upper body"]],[]],
+["Push-up hold","Bodyweight",0,[[11,"Upper body"]],[]],
+["Slow eccentric squat","Barbell",0,[[12,"Eccentric loading"],[17,"Patellar tendon"]],["Patellar tendon"]],
+["Slow eccentric split squat","Dumbbell / kettlebell",0,[[12,"Eccentric loading"],[15,"Eccentric control"]],["Knee"]],
+["Eccentric leg extension","Machine",0,[[12,"Eccentric loading"]],[]],
+["Eccentric seated hamstring curl","Machine",0,[[12,"Eccentric loading"],[1,"Hamstrings"]],[]],
+["Eccentric Romanian deadlift","Barbell",0,[[12,"Eccentric loading"]],[]],
+["Eccentric soleus raise","Machine",0,[[12,"Eccentric loading"]],[]],
+["Eccentric Copenhagen adduction","Bench / back-extension bench",0,[[12,"Eccentric loading"]],[]],
+["Eccentric pull-up","Pull-up bar",0,[[12,"Eccentric loading"]],[]],
+["Eccentric push-up","Bodyweight",0,[[12,"Eccentric loading"]],[]],
+["Eccentric biceps curl","Dumbbell",0,[[12,"Eccentric loading"]],[]],
+["Flywheel squat","Flywheel device",0,[[12,"Eccentric loading"]],[]],
+["Flywheel hip hinge","Flywheel device",0,[[12,"Eccentric loading"]],[]],
+["Stationary bike","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Air bike","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Rowing ergometer","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Ski ergometer","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Stair climber","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Elliptical","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Incline treadmill walk","Cardio machine",0,[[13,"Cardio machines"]],[]],
+["Tempo run","Bodyweight",0,[[13,"Running, pool and other"]],[]],
+["Easy run","Bodyweight",0,[[13,"Running, pool and other"]],[]],
+["Deep-water running","Pool",0,[[13,"Running, pool and other"]],[]],
+["Swimming","Pool",0,[[13,"Running, pool and other"]],[]],
+["Battle ropes","Battle ropes",0,[[13,"Running, pool and other"]],[]],
+["Tandem stance","Bodyweight",0,[[14,"Static balance"]],[]],
+["Single-leg balance","Bodyweight",0,[[14,"Static balance"],[2,"Ankle stability"],[15,"Proprioception"]],["Knee"]],
+["Single-leg stance with eyes closed","Bodyweight",0,[[14,"Static balance"]],[]],
+["Single-leg stance on foam pad","Balance board / pad",0,[[14,"Static balance"]],[]],
+["Single-leg stance on balance board","Balance board / pad",0,[[14,"Static balance"]],[]],
+["Single-leg balance with head turns","Bodyweight",0,[[14,"Static balance"]],[]],
+["Single-leg balance with perturbations","Bodyweight",0,[[14,"Static balance"],[15,"Proprioception"]],["Knee"]],
+["Star excursion reach","Bodyweight",1,[[14,"Dynamic balance"]],[]],
+["Y-balance reach","Bodyweight",1,[[14,"Dynamic balance"],[15,"Proprioception"]],["Knee"]],
+["Single-leg cone taps","Hurdles / cones",0,[[14,"Dynamic balance"]],[]],
+["Single-leg multidirectional reach","Bodyweight",0,[[14,"Dynamic balance"]],[]],
+["Hip airplane","Bodyweight",1,[[14,"Dynamic balance"],[15,"Frontal-plane control"],[1,"Hip rotators"]],["Knee"]],
+["Single-leg RDL with reach","Dumbbell / kettlebell",0,[[14,"Dynamic balance"]],[]],
+["Single-leg medicine ball catch","Medicine ball",0,[[14,"Dynamic balance"]],[]],
+["Single-leg balance with band perturbations","Band",0,[[14,"Dynamic balance"]],[]],
+["Clock reaches","Bodyweight",0,[[14,"Dynamic balance"]],[]],
+["Balance / wobble board tilts","Balance board / pad",0,[[14,"Dynamic balance"],[2,"Ankle stability"]],[]],
+["Single-leg ball toss","Ball",0,[[14,"Dynamic balance"]],[]],
+["Lateral step-down","Box / step",1,[[14,"Hip, knee and ankle alignment"],[1,"Gluteus medius and minimus"],[15,"Eccentric control"]],["Knee"]],
+["Forward step-down","Box / step",0,[[14,"Hip, knee and ankle alignment"],[0,"Step exercises"],[15,"Eccentric control"],[12,"Eccentric loading"]],["Knee"]],
+["Single-leg squat to box","Box / step",0,[[14,"Hip, knee and ankle alignment"],[15,"Unilateral strength"]],["Knee"]],
+["Banded squat with alignment control","Band",0,[[14,"Hip, knee and ankle alignment"]],[]],
+["Single-leg sit-to-stand","Box / step",0,[[14,"Hip, knee and ankle alignment"]],[]],
+["Split squat with perturbation","Bodyweight",0,[[14,"Hip, knee and ankle alignment"]],[]],
+["Single-leg cable pull","Cable",0,[[14,"Hip, knee and ankle alignment"]],[]],
+["Quad sets","Bodyweight",0,[[15,"Quadriceps activation"]],["Knee"]],
+["Heel slides (knee flexion)","Bodyweight",0,[[15,"Knee flexion ROM"]],["Knee"]],
+["Supine wall slide (knee flexion)","Bodyweight",0,[[15,"Knee flexion ROM"]],["Knee"]],
+["Assisted knee flexion","Bodyweight",0,[[15,"Knee flexion ROM"]],["Knee"]],
+["Heel prop","Bodyweight",0,[[15,"Knee extension ROM"]],["Knee"]],
+["Prone hang","Bodyweight",0,[[15,"Knee extension ROM"]],["Knee"]],
+["Active knee extension (knee ROM)","Bodyweight",0,[[15,"Knee extension ROM"]],["Knee"]],
+["Hop progression","Bodyweight",0,[[15,"Late-stage return to sport"]],["Knee"]],
+["Reactive jump progression","Bodyweight",0,[[15,"Late-stage return to sport"]],["Knee"]],
+["Banded external rotation","Band",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Cable external rotation","Cable",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Side-lying external rotation","Dumbbell",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Banded internal rotation","Band",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Cable internal rotation","Cable",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["90/90 external rotation","Band",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["90/90 internal rotation","Band",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Shoulder rotation isometrics","Bodyweight",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Dumbbell scaption","Dumbbell",0,[[16,"Rotator cuff"]],["Shoulder"]],
+["Scapular push-up","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Push-up plus","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Serratus punch","Band",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Serratus wall slide","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Scapular depression","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Face pull","Cable",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Band pull-apart","Band",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Prone Y raise","Bodyweight",0,[[16,"Scapular stability"],[4,"Trapezius"]],["Shoulder"]],
+["Prone T raise","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Prone W raise","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Prone I raise","Bodyweight",0,[[16,"Scapular stability"]],["Shoulder"]],
+["Wall angel","Bodyweight",0,[[16,"Scapular stability"],[18,"Shoulders"]],["Shoulder"]],
+["Bottoms-up kettlebell press","Kettlebell",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Bottoms-up kettlebell hold","Kettlebell",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Rhythmic stabilization","Bodyweight",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Ball circles against wall","Ball",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Quadruped shoulder weight shifts","Bodyweight",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Kettlebell arm bar","Kettlebell",0,[[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Modified curl-up","Bodyweight",0,[[17,"Lower back"]],["Lower back"]],
+["Controlled hip hinge","Bodyweight",0,[[17,"Lower back"]],["Lower back"]],
+["Eccentric wrist extension","Dumbbell",0,[[17,"Tennis elbow"]],["Elbow"]],
+["Eccentric wrist flexion","Dumbbell",0,[[17,"Golfer's elbow"]],["Elbow"]],
+["Radial deviation","Dumbbell",0,[[17,"Wrist"]],["Wrist"]],
+["Ulnar deviation","Dumbbell",0,[[17,"Wrist"]],["Wrist"]],
+["Wrist CARs","Bodyweight",0,[[17,"Wrist"],[18,"Wrist and spine"]],["Wrist"]],
+["Chin tuck","Bodyweight",0,[[17,"Neck"]],["Neck"]],
+["Deep neck flexor hold","Bodyweight",0,[[17,"Neck"]],["Neck"]],
+["Resisted neck flexion","Band",0,[[17,"Neck"]],["Neck"]],
+["Resisted neck extension","Band",0,[[17,"Neck"]],["Neck"]],
+["Resisted neck lateral flexion","Band",0,[[17,"Neck"]],["Neck"]],
+["Weighted ankle dorsiflexion","Weight plate",0,[[18,"Ankle"]],[]],
+["Deep squat ankle mobilization","Bodyweight",0,[[18,"Ankle"]],[]],
+["Straight-knee calf stretch","Bodyweight",0,[[18,"Ankle"]],[]],
+["Bent-knee soleus stretch","Bodyweight",0,[[18,"Ankle"]],[]],
+["90/90 hip switches","Bodyweight",0,[[18,"Hip"]],[]],
+["Hip flexor stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Couch stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Adductor rock-back","Bodyweight",0,[[18,"Hip"]],[]],
+["Frog stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Deep squat hold","Bodyweight",0,[[18,"Hip"]],[]],
+["Pigeon stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Figure-four stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Standing hip circles","Bodyweight",0,[[18,"Hip"]],[]],
+["Leg swings","Bodyweight",0,[[18,"Hip"]],[]],
+["World's greatest stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Butterfly stretch","Bodyweight",0,[[18,"Hip"]],[]],
+["Active straight-leg raise","Bodyweight",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Supine band-assisted hamstring stretch","Band",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Dynamic hamstring sweep","Bodyweight",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Active knee extension (hamstring mobility)","Bodyweight",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Supine hamstring flossing","Bodyweight",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Inchworm","Bodyweight",0,[[18,"Hamstrings and posterior chain"]],[]],
+["Open book rotation","Bodyweight",0,[[18,"Thoracic spine"]],[]],
+["Thread the needle","Bodyweight",0,[[18,"Thoracic spine"]],[]],
+["Quadruped thoracic rotation","Bodyweight",0,[[18,"Thoracic spine"]],[]],
+["Thoracic extension over foam roller","Foam roller",0,[[18,"Thoracic spine"]],[]],
+["Bench thoracic extension","Bench / back-extension bench",0,[[18,"Thoracic spine"]],[]],
+["Wall rotation","Bodyweight",0,[[18,"Thoracic spine"]],[]],
+["Shoulder CARs","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Shoulder wall slide","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Banded shoulder pass-through","Band",0,[[18,"Shoulders"]],[]],
+["Lat stretch","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Cross-body shoulder stretch","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Overhead reach","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Doorway chest stretch","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Sleeper stretch","Bodyweight",0,[[18,"Shoulders"]],[]],
+["Quadruped wrist rocks","Bodyweight",0,[[18,"Wrist and spine"]],[]],
+["Cat-cow","Bodyweight",0,[[18,"Wrist and spine"]],[]],
+["Child's pose","Bodyweight",0,[[18,"Wrist and spine"]],[]],
+["Standing quadriceps stretch","Bodyweight",0,[[18,"Quadriceps"]],[]],
+["Turkish get-up","Dumbbell / kettlebell",0,[[19,"Combined movements"],[16,"Dynamic shoulder stability"]],["Shoulder"]],
+["Kettlebell windmill","Kettlebell",0,[[19,"Combined movements"]],[]],
+["Kettlebell halo","Kettlebell",0,[[19,"Combined movements"]],[]],
+["Dumbbell thruster","Dumbbell",0,[[19,"Combined movements"]],[]],
+["Landmine squat-to-press","Landmine",0,[[19,"Combined movements"]],[]],
+["Single-leg RDL to row","Dumbbell / kettlebell",0,[[19,"Combined movements"]],[]],
+["Single-leg RDL to knee drive","Dumbbell / kettlebell",0,[[19,"Combined movements"]],[]],
+["Step-up to knee drive","Box / step",0,[[19,"Combined movements"]],[]],
+["Lunge with rotation","Bodyweight",0,[[19,"Combined movements"]],[]],
+["Lunge to overhead press","Dumbbell / kettlebell",0,[[19,"Combined movements"]],[]],
+["Crab walk","Bodyweight",0,[[19,"Combined movements"]],[]],
+["Leopard crawl","Bodyweight",0,[[19,"Combined movements"]],[]],
+["Sandbag clean","Sandbag",0,[[19,"Combined movements"]],[]],
+["Sandbag shoulder loading","Sandbag",0,[[19,"Combined movements"]],[]],
+["Contralateral loaded split squat","Dumbbell / kettlebell",0,[[19,"Combined movements"]],[]],
+["Ipsilateral loaded split squat","Dumbbell / kettlebell",0,[[19,"Combined movements"]],[]]
+]}</script>
+<script>
+{
+const $=i=>document.getElementById(i),D=JSON.parse($('data').textContent),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// n name, e equipment text, es equipment filter values, p priority, w places [[category index, target], ...] (first is the main one), r rehab areas
+const MY=D.c.push('My exercises')-1; // the viewer's own exercises can all be found under this category
+const X=D.x.map(([n,e,p,w,r])=>({n,e,p,w,r,es:e==='Dumbbell / kettlebell'?['Dumbbell','Kettlebell']:[e]})),by=new Map(X.map(x=>[x.n,x]));
+const BASE=X.length,K='workout-lists-v2',load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),many=(n,w)=>n+' '+w+(n===1?'':'s');
+
+// ---- filters: any choice within a group, all groups together
+const G=[{k:'c',t:'Category',o:[[MY,D.c[MY]],...D.c.slice(0,MY).map((c,i)=>[i,c])],f:(x,v)=>x.w.some(w=>v.includes(w[0]))},
+{k:'e',t:'Equipment',o:[...new Set(X.flatMap(x=>x.es))].sort().map(e=>[e,e]),f:(x,v)=>x.es.some(e=>v.includes(e))},
+{k:'r',t:'Rehab area',o:[...new Set(X.flatMap(x=>x.r))].sort().map(e=>[e,e]),f:(x,v)=>x.r.some(e=>v.includes(e))}];
+// ---- own exercises: [{n,c,e,r,p}], c = category index or MY
+let M=[];
+function mine(a){
+  const seen=new Set(X.slice(0,BASE).map(x=>x.n.toLowerCase()));
+  M=(Array.isArray(a)?a:[]).filter(m=>m&&typeof m.n==='string').map(m=>({n:m.n.trim().slice(0,80),c:D.c[m.c]?+m.c:MY,e:String(m.e||''),r:String(m.r||''),p:!!m.p})).filter(m=>m.n&&!seen.has(m.n.toLowerCase())&&seen.add(m.n.toLowerCase()));
+  X.length=BASE;by.clear();
+  for(const m of M)X.push({n:m.n,e:m.e,es:m.e?[m.e]:[],p:m.p,r:m.r?[m.r]:[],w:m.c===MY?[[MY,'Added by you']]:[[m.c,'Added by you'],[MY,D.c[m.c]]],my:true});
+  for(const x of X)by.set(x.n,x);
+}
+const F=Object.assign({q:'',p:false,c:[],e:[],r:[]},load(K+'-filters'));let open='';$('q').value=F.q;
+for(const g of G)F[g.k]=F[g.k].filter(v=>g.o.some(o=>o[0]===v));
+function filters(){
+  $('fb').innerHTML=G.map(g=>`<button data-k="${g.k}" aria-expanded="${open===g.k}" class="${F[g.k].length?'on':''}">${g.t}${F[g.k].length?` (${F[g.k].length})`:''}</button>`).join('')+`<button data-k="p" aria-pressed="${F.p}" class="${F.p?'on':''}">Priority</button>`;
+  const g=G.find(g=>g.k===open);$('fp').hidden=!g;
+  if(g)$('fp').innerHTML=g.o.map(([v,l],i)=>`<button data-i="${i}" aria-pressed="${F[g.k].includes(v)}">${esc(l)}</button>`).join('');
+  $('reset').hidden=!(F.q||F.p||G.some(g=>F[g.k].length));
+}
+function pick(){
+  keep(K+'-filters',F);
+  const q=F.q.trim().toLowerCase().split(/\s+/).filter(Boolean),on=G.filter(g=>F[g.k].length),m=new Map();let n=0;
+  for(const x of X){
+    if(F.p&&!x.p||!on.every(g=>g.f(x,F[g.k])))continue;
+    if(q.length){const t=(x.n+' '+x.e+' '+x.r.join(' ')+' '+x.w.map(w=>D.c[w[0]]+' '+w[1]).join(' ')).toLowerCase();if(!q.every(s=>t.includes(s)))continue}
+    const [c,t]=F.c.length?x.w.find(w=>F.c.includes(w[0])):x.w[0];
+    n++;if(!m.has(c))m.set(c,new Map());const s=m.get(c);s.has(t)?s.get(t).push(x):s.set(t,[x]);
+  }
+  $('n').textContent=many(n,'exercise');const L=cur().items;
+  $('out').innerHTML=(n?[...m].sort((a,b)=>(a[0]===MY?-1:a[0])-(b[0]===MY?-1:b[0])).map(([c,s])=>`<section><h2>${esc(D.c[c])}</h2>`+[...s].map(([t,xs])=>`<h3>${esc(t)}</h3>`+xs.map(x=>(x.my?'<div class="y">':'')+`<button class="x" data-n="${esc(x.n)}" aria-pressed="${L.includes(x.n)}"><i></i><span>${esc(x.n)}${x.p?'<b>Priority</b>':''}</span><small>${esc(x.e)}</small></button>`+(x.my?`<button class="ed" data-n="${esc(x.n)}" aria-label="Edit ${esc(x.n)}">Edit</button></div>`:'')).join('')).join('')+'</section>').join(''):'<p class="note">Nothing matches. Remove a filter, try fewer words, or add it as your own exercise above.</p>')+'<p class="note">Reference only. Rehab and advanced jumping exercises need clinical clearance and readiness.</p>';
+}
+const refilter=()=>{const y=$('pick').scrollTop;filters();pick();$('pick').scrollTop=y};
+$('q').oninput=()=>{F.q=$('q').value;refilter();$('pick').scrollTop=0};
+$('fb').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;
+  if(k==='p'){F.p=!F.p;refilter()}else{open=open===k?'':k;filters()}
+  $('fb').querySelector(`[data-k="${k}"]`).focus({preventScroll:true})};
+$('fp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=G.find(g=>g.k===open),v=g.o[+b.dataset.i][0],a=F[g.k];
+  F[g.k]=a.includes(v)?a.filter(z=>z!==v):[...a,v];refilter();$('fp').children[+b.dataset.i].focus({preventScroll:true})};
+$('reset').onclick=()=>{Object.assign(F,{q:'',p:false,c:[],e:[],r:[]});$('q').value='';open='';refilter();$('pick').scrollTop=0};
+
+// ---- lists: [{id,name,items,done}]
+const names=a=>Array.isArray(a)?[...new Set(a)].filter(n=>by.has(n)):[];
+const tidy=a=>(Array.isArray(a)?a:[]).filter(l=>l&&l.id).map(l=>{const items=names(l.items);return{id:String(l.id),name:String(l.name??''),items,done:names(l.done).filter(n=>items.includes(n))}});
+const first=items=>({id:'first',name:'My list',items:names(items),done:[]});
+const old=load('workout-list-v1'),S=load(K);mine(S?.mine); // v1 held one unnamed list
+let A=tidy(S?.lists),C=S?.cur,undo=null,ref=null,ready=false,touched=false,busy=false,dirty=false;
+if(!A.length)A=[first(old)];
+const cur=()=>A.find(l=>l.id===C)||A[0],store=()=>keep(K,{lists:A,mine:M,cur:cur().id}),show=l=>l.name.trim()||'Untitled';
+function plan(){
+  const l=cur(),n=l.items.length,d=l.done.length;
+  $('tabs').innerHTML=A.map(a=>`<button data-id="${esc(a.id)}" aria-pressed="${a===l}">${esc(show(a))}</button>`).join('')+'<button id="new">+ New list</button>';
+  if(document.activeElement!==$('name'))$('name').value=l.name;
+  $('c').textContent=!n?'':d===n?`All ${n} done`:d?`${d} of ${n} done`:many(n,'exercise');
+  $('none').hidden=!!n;$('list').hidden=!n;$('copy').disabled=!n;$('untick').disabled=!d;
+  $('del').textContent=undo?'Undo delete':'Delete list';$('del').disabled=!undo&&A.length===1&&!n;
+  $('list').innerHTML=l.items.map((m,i)=>{const k=l.done.includes(m),h=esc(m);return`<li class="${k?'ok':''}"><button class="t" data-a="t" data-i="${i}" aria-pressed="${k}" aria-label="${h} done">${k?'✓':i+1}</button><span>${h}<small>${esc(by.get(m).e)}</small></span><div><button class="h" data-i="${i}" aria-label="Move ${h}. Hold and drag, or press the up and down arrow keys."${n>1?'':' disabled'}><svg width="18" height="14" aria-hidden="true"><path d="M0 2h18M0 7h18M0 12h18" stroke="currentColor" stroke-width="2"/></svg></button><button data-a="x" data-i="${i}" aria-label="Remove ${h}">✕</button></div></li>`}).join('');
+  bar();for(const b of document.querySelectorAll('.x'))b.setAttribute('aria-pressed',l.items.includes(b.dataset.n));
+}
+const bar=()=>{const l=cur();$('bar').innerHTML=$('app').classList.contains('show')?'<div><span>Back to exercises</span></div>':`<div><span>${esc(show(l))}:</span><span>${many(l.items.length,'exercise')}</span></div>`};
+async function push(){ // one save at a time; the newest version wins
+  if(!ref||!ready)return;if(busy){dirty=true;return}
+  busy=true;try{do{dirty=false;await ref.set({lists:A,mine:M})}while(dirty)}catch{$('msg').textContent='Saved on this device only.'}busy=false;
+}
+function save(u=null){undo=u;touched=true;$('msg').textContent='';store();plan();push()}
+function edit(p){const l=cur();A=A.map(a=>a===l?{...a,...p}:a);C=l.id;save()}
+$('out').onclick=e=>{const d=e.target.closest('.ed');if(d){form(M.find(m=>m.n===d.dataset.n));return}const b=e.target.closest('.x');if(!b)return;const n=b.dataset.n,l=cur();
+  l.items.includes(n)?edit({items:l.items.filter(x=>x!==n),done:l.done.filter(x=>x!==n)}):edit({items:[...l.items,n]})};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,k=b.dataset.a,l=cur(),a=[...l.items],m=a[i];
+  const f=s=>$('list').querySelector(s+':not(:disabled)');
+  if(k==='t'){edit({done:l.done.includes(m)?l.done.filter(x=>x!==m):[...l.done,m]});f(`.t[data-i="${i}"]`)?.focus();return}
+  if(k==='x'){edit({items:a.filter(x=>x!==m),done:l.done.filter(x=>x!==m)});return}};
+// ---- reorder: drag the handle (mouse or touch), or arrow keys on it
+const move=(a,b)=>{const v=[...cur().items];v.splice(b,0,v.splice(a,1)[0]);edit({items:v})};
+let drag=null,hold=null;const unhold=()=>{clearTimeout(hold?.t);hold=null};
+$('list').onkeydown=e=>{const h=e.target.closest('.h'),d={ArrowUp:-1,ArrowDown:1}[e.key];if(!h||!d||drag)return;e.preventDefault();
+  const to=+h.dataset.i+d;if(to<0||to>=cur().items.length)return;move(+h.dataset.i,to);$('list').querySelector(`.h[data-i="${to}"]`).focus()};
+// a mouse drags at once; a finger must rest on the handle first, so a swipe that starts there just scrolls
+$('list').onpointerdown=e=>{const h=e.target.closest('.h');if(!h||h.disabled||drag||e.button)return;unhold();
+  if(e.pointerType==='mouse'){e.preventDefault();lift(h,e);return}
+  const p={pointerId:e.pointerId,clientY:e.clientY};hold={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{hold=null;if(h.isConnected&&!drag)lift(h,p)},350)}};
+$('list').addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
+$('list').addEventListener('scroll',unhold);
+$('list').oncontextmenu=e=>{if(e.target.closest('.h'))e.preventDefault()};
+function lift(h,e){try{h.setPointerCapture(e.pointerId)}catch{}
+  const li=[...$('list').children],from=+h.dataset.i;
+  drag={id:e.pointerId,li,from,to:from,y0:e.clientY,y:e.clientY,s0:$('list').scrollTop,top:li.map(x=>x.offsetTop),ht:li.map(x=>x.offsetHeight)};
+  li[from].classList.add('drag');$('list').classList.add('sorting');drag.raf=requestAnimationFrame(step)}
+$('list').onpointermove=e=>{if(hold?.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)unhold();if(drag?.id===e.pointerId)drag.y=e.clientY};
+function place(){const {li,from,top,ht}=drag,n=li.length-1;
+  const dy=Math.max(top[0]-top[from],Math.min(top[n]+ht[n]-top[from]-ht[from],drag.y-drag.y0+$('list').scrollTop-drag.s0));
+  const a=top[from]+dy,b=a+ht[from],mid=i=>top[i]+ht[i]/2;let to=from;
+  while(to>0&&a<mid(to-1))to--;if(to===from)while(to<n&&b>mid(to+1))to++;
+  drag.to=to;li.forEach((x,i)=>x.style.transform=i===from?`translateY(${dy}px)`:i>from&&i<=to?`translateY(${-ht[from]}px)`:i<from&&i>=to?`translateY(${ht[from]}px)`:'')}
+function step(){if(!drag)return;const b=$('list').getBoundingClientRect(),z=44; // scroll when held near an edge
+  if(drag.y<b.top+z)$('list').scrollTop-=8;else if(drag.y>b.bottom-z)$('list').scrollTop+=8;
+  place();drag.raf=requestAnimationFrame(step)}
+function drop(e,ok){if(hold?.id===e.pointerId)unhold();if(drag?.id!==e.pointerId)return;if(ok)drag.y=e.clientY;place();cancelAnimationFrame(drag.raf);const {from,to}=drag,y=$('list').scrollTop;drag=null;$('list').classList.remove('sorting');
+  if(ok&&from!==to)move(from,to);else plan();$('list').scrollTop=y}
+$('list').onpointerup=e=>drop(e,true);$('list').onpointercancel=e=>drop(e,false);
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='new'){C=uid();A=[...A,{id:C,name:'',items:[],done:[]}];save();$('name').value='';$('name').focus();$('tabs').scrollLeft=1e5}
+  else{const x=$('tabs').scrollLeft;C=b.dataset.id;undo=null;$('msg').textContent='';store();plan();$('tabs').scrollLeft=x;$('tabs').querySelector('[aria-pressed=true]').focus()}};
+$('name').oninput=()=>{const l=cur();l.name=$('name').value;touched=true;store();bar();const t=$('tabs').querySelector('[aria-pressed=true]');if(t)t.textContent=show(l)};
+$('name').onchange=()=>push();$('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('untick').onclick=()=>edit({done:[]});
+$('del').onclick=()=>{if(undo){A=undo.A;C=undo.C;save();return}
+  const l=cur(),u={A,C:l.id},i=A.indexOf(l);A=A.filter(a=>a!==l);if(!A.length)A=[{...first([]),id:uid()}];C=A[Math.min(i,A.length-1)].id;save(u)};
+$('copy').onclick=async()=>{const l=cur();try{await navigator.clipboard.writeText(show(l)+'\n'+l.items.map((n,i)=>`${i+1}. ${n}`).join('\n'));$('msg').textContent='Copied.'}catch{$('msg').textContent='Copying was blocked. Select the list and copy it by hand.'}};
+$('bar').onclick=()=>{$('app').classList.toggle('show');bar()};
+// ---- add / edit form
+const opt=(a,z)=>a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+$('fc').innerHTML=opt(G[0].o);$('fe').innerHTML=opt([['','Not set'],...G[1].o]);$('fr').innerHTML=opt([['','None'],...G[2].o]);
+let ed=null;
+function form(m){
+  ed=m||null;$('form').hidden=false;$('add').hidden=true;$('fm').textContent='';$('fd').hidden=!m;$('fd').textContent='Delete';
+  $('fn').value=m?m.n:F.q.trim();$('fc').value=m?m.c:F.c.length===1?F.c[0]:MY;$('fe').value=m?m.e:F.e.length===1?F.e[0]:'';$('fr').value=m?m.r:F.r.length===1?F.r[0]:'';$('fx').checked=!!m?.p;
+  $('form').scrollIntoView({block:'nearest'});$('fn').focus();
+}
+const shut=()=>{$('form').hidden=true;$('add').hidden=false;ed=null};
+// change the own exercises, and carry a rename (from -> to) or a delete (to empty) into every list
+function own(a,from,to){mine(a);
+  if(from&&from!==to){const s=v=>to?v.map(n=>n===from?to:n):v.filter(n=>n!==from);A=A.map(l=>({...l,items:s(l.items),done:s(l.done)}))}}
+$('add').onclick=()=>form();$('fz').onclick=()=>{shut();$('add').focus()};
+$('form').onsubmit=e=>{e.preventDefault();const n=$('fn').value.trim().replace(/\s+/g,' ');
+  if(!n){$('fm').textContent='Give it a name.';return}
+  const dup=X.find(x=>x.n.toLowerCase()===n.toLowerCase());
+  if(dup&&dup.n!==ed?.n){$('fm').textContent=`"${dup.n}" is already in the library.`;return}
+  const m={n,c:+$('fc').value,e:$('fe').value,r:$('fr').value,p:$('fx').checked},was=ed;
+  own(was?M.map(x=>x.n===was.n?m:x):[...M,m],was?.n,n);
+  if(!was){const l=cur();A=A.map(a=>a===l?{...a,items:[...a.items,n]}:a);C=l.id;F.q='';$('q').value=''}
+  shut();save();filters();pick();$('out').querySelector(`.x[data-n="${CSS.escape(n)}"]`)?.focus()};
+$('fd').onclick=()=>{if($('fd').textContent==='Delete'){$('fd').textContent='Tap again to delete';$('fm').textContent='This also removes it from your lists.';return}
+  const n=ed.n;own(M.filter(m=>m.n!==n),n,'');shut();save();pick();$('add').focus()};
+filters();pick();plan();
+
+// inside Claude only: a private copy per signed-in person, so the lists follow them between devices
+if(window.claude?.use)(async()=>{try{
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;ref=db.collection('data/users/'+id).doc('workout');
+  ref.onSnapshot(s=>{
+    if(s.metadata?.fromCache||busy||drag)return;
+    const v=s.exists?s.data():null,o=M,had=JSON.stringify(M);if(v){mine(v.mine);if(!ready&&touched)mine([...o,...M])}
+    const fresh=had!==JSON.stringify(M);let r=v?(v.lists?tidy(v.lists):[first(v.items)]):null;if(r&&!r.length)r=null;
+    if(!ready){ready=true;
+      if(!r){if(touched||A.some(l=>l.items.length))push();return}
+      if(touched){A=[...r.map(l=>A.find(a=>a.id===l.id)||l),...A.filter(a=>!r.some(l=>l.id===a.id))];store();plan();if(fresh)pick();push();return}}
+    if(r&&(fresh||JSON.stringify(r)!==JSON.stringify(A))){A=r;undo=null;store();plan();if(fresh){const y=$('pick').scrollTop;pick();$('pick').scrollTop=y}}
+  },()=>{});
+}catch{}})();
+}
+</script>
+</body></html>
