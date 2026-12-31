@@ -1,6 +1,6 @@
 // Keeps a copy of the app on the device so it opens with no signal.
 // The page itself comes from the network when there is one, so new versions show up on the next open.
-const CACHE = 'wobble-a3e561eae4';
+const CACHE = 'wobble-cf94978656';
 const FILES = ["./", "manifest.json", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-ext-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-latin-ext-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "fonts/barlow-condensed-latin-ext-700-normal.woff2"];
 
 self.addEventListener('install', e => {
